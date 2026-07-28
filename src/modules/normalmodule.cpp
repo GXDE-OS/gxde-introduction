@@ -16,6 +16,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "dapplication.h"
 #include "normalmodule.h"
 #include "../widgets/navigationbutton.h"
 #include "desktopmodemodule.h"
@@ -105,7 +106,7 @@ NormalModule::NormalModule(QWidget *parent)
     content->setFixedWidth(580);
 
     int moduleCount = 0;
-    bool allow_switch_wm = m_wmSwitcher->AllowSwitch();
+    bool allow_switch_wm = m_wmSwitcher->AllowSwitch() && !DApplication::isWayland();
 
     // slide button
     NavigationButton *slideBtn = new NavigationButton;

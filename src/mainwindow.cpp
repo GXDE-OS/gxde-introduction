@@ -215,7 +215,7 @@ void MainWindow::updateModule(const int index)
         break;
     case 3:
     {
-        if (m_displayInter->isValid() && m_displayInter->AllowSwitch()) {
+        if (m_displayInter->isValid() && m_displayInter->AllowSwitch() && !DApplication::isWayland()) {
             m_current = initWMModeModule();
             break;
         }
@@ -224,15 +224,13 @@ void MainWindow::updateModule(const int index)
         if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
             QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
             QJsonObject obj = doc.object();
-            if (obj["allow_switch"].toBool()) {
+            if (obj["allow_switch"].toBool() && !DApplication::isWayland()) {
                 m_current = initWMModeModule();
                 break;
             }
         }
-
-        if (!m_nextBtn->isVisible()) { //hack
-            ++m_index;
-        }
+        updateModule(++m_index);
+        break;
     }
     case 4:
         m_current = initIconModule();
