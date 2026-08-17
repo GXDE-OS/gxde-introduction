@@ -30,9 +30,12 @@
 NormalModule::NormalModule(QWidget *parent)
     : QWidget(parent)
     , m_leftNavigationLayout(new QVBoxLayout)
-    , m_rightContentLayout(new QVBoxLayout)
+    , m_contentArea(new QWidget)
     , m_buttonGrp(new QButtonGroup)
     , m_currentWidget(nullptr)
+    , m_lastWidget(nullptr)
+    , m_currentAni(new QPropertyAnimation(this))
+    , m_lastAni(new QPropertyAnimation(this))
     , m_wmSwitcher(new WMSwitcher("com.deepin.WMSwitcher", "/com/deepin/WMSwitcher", QDBusConnection::sessionBus(), this))
     , m_index(-1)
 {
@@ -43,9 +46,7 @@ NormalModule::NormalModule(QWidget *parent)
     m_leftNavigationLayout->setContentsMargins(0, 0, 0, 0);
     m_leftNavigationLayout->setSpacing(10);
 
-    m_rightContentLayout->setSpacing(0);
-    m_rightContentLayout->setContentsMargins(0, 0, 0, 0);
-    m_rightContentLayout->setContentsMargins(0, 0, 0, 0);
+    m_contentArea->setObjectName("ContentArea");
 
     QLabel *logo = new QLabel(this);
     QIcon::setThemeName("hicolor");
@@ -55,8 +56,9 @@ NormalModule::NormalModule(QWidget *parent)
     logo->move(rect().topLeft() + QPoint(12, 8));
     logo->show();
 
-    QWidget *content = new QWidget;
-    content->setLayout(m_rightContentLayout);
+    QWidget *content = m_contentArea;
+    content->setObjectName("ContentArea");
+    content->setFixedWidth(580);
 
     QWidget *leftWidget = new QWidget;
     leftWidget->setObjectName("LeftWidget");
@@ -104,6 +106,7 @@ NormalModule::NormalModule(QWidget *parent)
 
     setFixedSize(700, 450);
     content->setFixedWidth(580);
+    content->setFixedHeight(363);
 
     int moduleCount = 0;
     bool allow_switch_wm = m_wmSwitcher->AllowSwitch() && !DApplication::isWayland();
@@ -114,7 +117,7 @@ NormalModule::NormalModule(QWidget *parent)
     slideBtn->setText(tr("Introduction"));
     m_titleMap[slideBtn] = tr("Welcome");
     m_buttonGrp->addButton(slideBtn);
-    PhotoSlide *slideModule = new PhotoSlide;
+    PhotoSlide *slideModule = new PhotoSlide(m_contentArea);
     slideModule->hide();
     slideModule->start(false, false, 2000);
     m_modules[moduleCount] = slideModule;
@@ -125,7 +128,7 @@ NormalModule::NormalModule(QWidget *parent)
     desktopBtn->setText(tr("Desktop mode"));
     m_titleMap[desktopBtn] = tr("Please select desktop mode");
     m_buttonGrp->addButton(desktopBtn);
-    DesktopModeModule *desktopModeModule = new DesktopModeModule(this);
+    DesktopModeModule *desktopModeModule = new DesktopModeModule(m_contentArea);
     desktopModeModule->hide();
     m_modules[moduleCount] = desktopModeModule;
 
@@ -135,7 +138,7 @@ NormalModule::NormalModule(QWidget *parent)
     iconBtn->setText(tr("Icon theme"));
     m_titleMap[iconBtn] = tr("Please select icon theme");
     m_buttonGrp->addButton(iconBtn);
-    IconModule *iconModule = new IconModule(this);
+    IconModule *iconModule = new IconModule(m_contentArea);
     iconModule->hide();
     m_modules[moduleCount] = iconModule;
 
@@ -147,7 +150,7 @@ NormalModule::NormalModule(QWidget *parent)
         wmBtn->setText(tr("Window effect"));
         m_titleMap[wmBtn] = tr("Please select to enable window effect or not");
         m_buttonGrp->addButton(wmBtn);
-        WMModeModule *wmModeModule = new WMModeModule(this);
+        WMModeModule *wmModeModule = new WMModeModule(m_contentArea);
         wmModeModule->hide();
         m_modules[moduleCount] = wmModeModule;
     }
@@ -159,7 +162,7 @@ NormalModule::NormalModule(QWidget *parent)
     supportBtn->setText(tr("Get Support"));
     m_titleMap[supportBtn] = tr("Get Support");
     m_buttonGrp->addButton(supportBtn);
-    Support *support = new Support(this);
+    Support *support = new Support(m_contentArea);
     support->hide();
     m_modules[moduleCount] = support;
 #endif
@@ -170,7 +173,7 @@ NormalModule::NormalModule(QWidget *parent)
     aboutBtn->setText(tr("About us"));
     m_titleMap[aboutBtn] = tr("About us");
     m_buttonGrp->addButton(aboutBtn);
-    About *about = new About(this);
+    About *about = new About(m_contentArea);
     about->hide();
     m_modules[moduleCount] = about;
 
@@ -194,7 +197,19 @@ NormalModule::NormalModule(QWidget *parent)
         titleLabel->setText(m_titleMap[btn]);
     });
 
+    connect(m_currentAni, &QPropertyAnimation::finished, this, &NormalModule::onSlideFinished);
+
     updateCurrentWidget(m_buttonMap[slideBtn]);
+}
+
+void NormalModule::onSlideFinished()
+{
+    // 页面 widget 常驻于 m_modules 中重复使用，动画结束后仅隐藏旧页面，
+    // 不可 delete，否则 m_modules 中对应条目将成为悬空指针并在下次切换时崩溃
+    if (m_lastWidget) {
+        m_lastWidget->hide();
+        m_lastWidget = nullptr;
+    }
 }
 
 bool NormalModule::eventFilter(QObject *watched, QEvent *event)
@@ -210,25 +225,71 @@ void NormalModule::updateCurrentWidget(const int index)
 {
     if (index == m_index) return;
 
-    m_index = index;
-
-    if (m_currentWidget) {
-        m_rightContentLayout->removeWidget(m_currentWidget);
-        m_currentWidget->hide();
+    // 动画进行中时忽略重复点击，避免布局错乱
+    if (m_currentAni->state() == QPropertyAnimation::Running) {
+        return;
     }
 
-    QTimer::singleShot(100, this, [=] {
-        QWidget *w = m_modules[index];
-        ModuleInterface *module = qobject_cast<ModuleInterface*>(w);
-        if (module) {
-            module->updateSmallIcon();
-            module->updateSelectBtnPos();
-        }
+    QWidget *widget = m_modules[index];
+    ModuleInterface *module = qobject_cast<ModuleInterface*>(widget);
+    if (module) {
+        module->updateSmallIcon();
+        module->updateSelectBtnPos();
+    }
 
-        m_currentWidget = w;
+    // 目标页索引小于当前页 -> 往下点（第1页→第2页）：新页向上滑入
+    // 目标页索引大于当前页 -> 往上点（第2页→第1页）：新页向下滑入
+    const bool slideDown = index < m_index;
+    m_index = index;
 
-        m_rightContentLayout->addWidget(m_currentWidget, 0, Qt::AlignCenter);
-        m_currentWidget->setFixedWidth(580);
-        m_currentWidget->show();
-    });
+    m_lastWidget = m_currentWidget;
+    m_currentWidget = widget;
+
+    slideInWidget(widget, slideDown);
+}
+
+void NormalModule::slideInWidget(QWidget *widget, const bool slideDown)
+{
+    const int contentHeight = m_contentArea->height();
+    const int contentWidth = m_contentArea->width();
+
+    widget->setParent(m_contentArea);
+    // 先固定宽度并强制按内容完成布局，确保后续居中定位读取到的是真实几何。
+    // 否则隐藏状态下首次读取的 width()/height() 偏小，会将页面定位到右下角，
+    // 需多切一次（布局已生效）才能恢复正常位置。
+    widget->setFixedWidth(580);
+    widget->adjustSize();
+
+    const int targetX = (contentWidth - widget->width()) / 2;
+    const int targetY = (contentHeight - widget->height()) / 2;
+    // 新页面起始位置：向下滑入从上方进入，向上滑入从下方进入
+    const int startY = slideDown ? targetY - contentHeight : targetY + contentHeight;
+
+    // 先将新页面定位到起始偏移位置，避免 reparent 后短暂闪现于原点
+    widget->move(targetX, startY);
+    widget->show();
+
+    m_currentAni->setTargetObject(widget);
+    m_currentAni->setPropertyName("pos");
+    m_currentAni->setDuration(300);
+    m_currentAni->setEasingCurve(QEasingCurve::InOutCubic);
+    m_currentAni->setStartValue(QPoint(targetX, startY));
+    m_currentAni->setEndValue(QPoint(targetX, targetY));
+
+    if (m_lastWidget) {
+        m_lastAni->setTargetObject(m_lastWidget);
+        m_lastAni->setPropertyName("pos");
+        m_lastAni->setDuration(300);
+        m_lastAni->setEasingCurve(QEasingCurve::InOutCubic);
+        // 旧页面朝相反方向滑出
+        const int lastEndY = slideDown ? targetY + contentHeight : targetY - contentHeight;
+        const int lastX = (contentWidth - m_lastWidget->width()) / 2;
+        m_lastAni->setStartValue(QPoint(lastX, (contentHeight - m_lastWidget->height()) / 2));
+        m_lastAni->setEndValue(QPoint(lastX, lastEndY));
+    }
+
+    m_currentAni->start();
+    if (m_lastWidget) {
+        m_lastAni->start();
+    }
 }

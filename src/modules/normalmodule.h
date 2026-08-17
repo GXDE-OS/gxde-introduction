@@ -24,6 +24,7 @@
 #include <QButtonGroup>
 #include <QPushButton>
 #include <QMap>
+#include <QPropertyAnimation>
 #include <com_deepin_wmswitcher.h>
 
 using WMSwitcher = com::deepin::WMSwitcher;
@@ -38,17 +39,24 @@ public:
 protected:
     bool eventFilter(QObject *watched, QEvent *event) Q_DECL_OVERRIDE;
 
+private slots:
+    void onSlideFinished();
+
 private:
     void updateCurrentWidget(const int index);
+    void slideInWidget(QWidget *widget, const bool slideDown);
 
 private:
     QVBoxLayout *m_leftNavigationLayout;
-    QVBoxLayout *m_rightContentLayout;
+    QWidget *m_contentArea;
     QButtonGroup *m_buttonGrp;
     QMap<QWidget*, int> m_buttonMap;
     QMap<QAbstractButton*, QString> m_titleMap;
     QMap<int, QWidget*> m_modules;
     QWidget *m_currentWidget;
+    QWidget *m_lastWidget;
+    QPropertyAnimation *m_currentAni;
+    QPropertyAnimation *m_lastAni;
     WMSwitcher *m_wmSwitcher;
     int m_index;
 };
