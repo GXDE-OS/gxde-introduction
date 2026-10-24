@@ -106,7 +106,7 @@ BottomNavigation::BottomNavigation(QWidget *parent)
     setLayout(layout);
 
     setStyleSheet("QLabel {"
-                  "color: #0082FA;"
+                  "color: #2CA7F8;"
                   "}");
 }
 

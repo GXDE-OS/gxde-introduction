@@ -28,7 +28,7 @@ BaseModuleWidget::BaseModuleWidget(QWidget *content, QWidget *parent)
     m_layout->setContentsMargins(0, 0, 0, 0);
     m_layout->setSpacing(0);
 
-    m_describeLbl->setFixedSize(460, 40);
+    m_describeLbl->setFixedWidth(460);
     m_describeLbl->setWordWrap(true);
     m_describeLbl->setAlignment(Qt::AlignCenter);
     m_describeLbl->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
@@ -59,5 +59,4 @@ void BaseModuleWidget::setTitle(const QString &title)
 void BaseModuleWidget::setDescribe(const QString &describe)
 {
     m_describeLbl->setText(describe);
-    m_describeLbl->adjustSize();
 }

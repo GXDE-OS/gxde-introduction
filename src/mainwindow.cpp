@@ -211,7 +211,13 @@ void MainWindow::updateModule(const int index)
         m_previousBtn->hide();
         break;
     case 2:
-        m_current = initDesktopModeModule();
+        // 幻灯片播放结束后直接进入功能总览页（NormalModule），
+        // 桌面模式/窗口特效/图标主题/获取支持/关于我们 均可在 1 次点击内到达，
+        // 从而满足“任何功能都不必超过 3 次点击即可到达”的要求。
+        m_current = new NormalModule(m_fakerWidget);
+        m_nextBtn->hide();
+        m_previousBtn->hide();
+        m_doneBtn->hide();
         break;
     case 3:
     {

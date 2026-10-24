@@ -78,7 +78,7 @@ NormalModule::NormalModule(QWidget *parent)
                               "#LeftWidget > QPushButton:checked {"
                               "color: #2ca7f8;"
                               "font-weight: 500;"
-                              "background-color: #d5edfe;"
+                              "background-color: rgba(44, 167, 248, 0.15);"
                               "border: 1px solid rgba(44, 167, 248, .1);"
                               "border-left: none;"
                               "border-right: none;"
