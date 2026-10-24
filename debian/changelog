@@ -1,4 +1,4 @@
-gxde-introduction (2.0.5) UNRELEASED; urgency=medium
+gxde-introduction (2.0.6) UNRELEASED; urgency=medium
 
   * Initial Release for GXDE
   * 依赖修改为 libgxframeworkdbus2
@@ -9,5 +9,6 @@ gxde-introduction (2.0.5) UNRELEASED; urgency=medium
   * 修复QQ图标被裁剪的问题
   * Wayland 下禁用特效模式页面
   * 新增切页动效
+  * feat: 优化项目ui
 
- -- gfdgd_xi <3025613752@qq.com>  Mon, 17 Aug 2026 19:06:10 +0800
+ -- gfdgd_xi <3025613752@qq.com>  Sat, 24 Oct 2026 13:14:23 +0800
