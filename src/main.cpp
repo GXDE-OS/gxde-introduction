@@ -20,10 +20,57 @@
 #include "normalwindow.h"
 #include <DApplication>
 #include <QDebug>
-#include <DWidgetUtil>
 #include <DPlatformWindowHandle>
+#include <QApplication>
+#include <QCursor>
+#include <QScreen>
+#include <QWindow>
+
+#include <bernese/window_effects.h>
 
 DWIDGET_USE_NAMESPACE
+
+namespace {
+
+// Wayland 不允许客户端摆放自己的顶层窗口；GXDE 的合成器提供
+// org_kde_plasma_shell，gxde-bernese 封装了它的 set_position。
+// X11 下仍然直接 move。
+void centerWindowOnScreen(QWidget *window)
+{
+    if (!window) {
+        return;
+    }
+
+    QScreen *screen = QGuiApplication::screenAt(QCursor::pos());
+    if (!screen) {
+        screen = QGuiApplication::primaryScreen();
+    }
+    if (!screen) {
+        return;
+    }
+
+    const QRect area = screen->availableGeometry();
+    if (area.isEmpty()) {
+        return;
+    }
+
+    const QPoint position = area.center()
+            - QPoint(window->width() / 2, window->height() / 2);
+
+    if (QGuiApplication::platformName().toLower().contains(QLatin1String("wayland"))) {
+        if (!window->windowHandle()) {
+            window->winId();
+        }
+        if (QWindow *handle = window->windowHandle()) {
+            bernese::window_effects::SetWindowPosition(handle, position);
+        }
+        return;
+    }
+
+    window->move(position);
+}
+
+}
 
 int main(int argc, char *argv[])
 {
@@ -53,7 +100,7 @@ int main(int argc, char *argv[])
     }
 
     w.show();
-    moveToCenter(&w);
+    centerWindowOnScreen(&w);
 
     return a.exec();
 }

@@ -18,8 +18,45 @@
 
 #include "worker.h"
 #include <QDebug>
+#include <QDBusConnectionInterface>
+#include <QDBusInterface>
+#include <QDBusMessage>
+#include <QDBusVariant>
 #include <QJsonDocument>
 #include <QProcess>
+
+namespace {
+
+constexpr const char* GXDE_DOCK_SERVICE = "top.gxde.daemon.dock";
+constexpr const char* GXDE_DOCK_PATH = "/top/gxde/daemon/dock";
+constexpr const char* GXDE_DOCK_INTERFACE = "top.gxde.daemon.dock";
+constexpr const char* LEGACY_DOCK_SERVICE = "com.deepin.dde.daemon.Dock";
+constexpr const char* LEGACY_DOCK_PATH = "/com/deepin/dde/daemon/Dock";
+constexpr const char* LEGACY_DOCK_INTERFACE = "com.deepin.dde.daemon.Dock";
+
+bool gxdeDockAvailable()
+{
+    QDBusConnectionInterface* bus = QDBusConnection::sessionBus().interface();
+    if (!bus) {
+        return false;
+    }
+
+    const QString service = QString::fromLatin1(GXDE_DOCK_SERVICE);
+    return bus->isServiceRegistered(service).value() ||
+            bus->activatableServiceNames().value().contains(service);
+}
+
+QDBusInterface* createDockInterface(QObject* parent)
+{
+    const bool gxdeDock = gxdeDockAvailable();
+    return new QDBusInterface(
+            QString::fromLatin1(gxdeDock ? GXDE_DOCK_SERVICE : LEGACY_DOCK_SERVICE),
+            QString::fromLatin1(gxdeDock ? GXDE_DOCK_PATH : LEGACY_DOCK_PATH),
+            QString::fromLatin1(gxdeDock ? GXDE_DOCK_INTERFACE : LEGACY_DOCK_INTERFACE),
+            QDBusConnection::sessionBus(), parent);
+}
+
+}
 
 Worker *Worker::Instance()
 {
@@ -55,7 +92,14 @@ void Worker::setDesktopMode(Model::DesktopMode mode)
 
     QProcess::startDetached("dbus-send", args);
 
-    m_dockInter->setDisplayMode(mode);
+    QDBusMessage setDockMode = QDBusMessage::createMethodCall(
+            m_dockInter->service(), m_dockInter->path(),
+            QStringLiteral("org.freedesktop.DBus.Properties"),
+            QStringLiteral("Set"));
+    setDockMode << m_dockInter->interface()
+                << QStringLiteral("DisplayMode")
+                << QVariant::fromValue(QDBusVariant(QVariant(static_cast<int>(mode))));
+    QDBusConnection::sessionBus().asyncCall(setDockMode);
 }
 
 void Worker::setWMMode(Model::WMType type)
@@ -78,6 +122,21 @@ void Worker::onWMChanged(const QString &wm)
 void Worker::onDisplayModeChanged(int mode)
 {
     m_model->setDesktopMode((Model::DesktopMode)mode);
+}
+
+void Worker::onDockPropertiesChanged(const QString &interfaceName,
+                                     const QVariantMap &changedProperties,
+                                     const QStringList &invalidatedProperties)
+{
+    Q_UNUSED(invalidatedProperties);
+    if (interfaceName != m_dockInter->interface()) {
+        return;
+    }
+
+    const auto mode = changedProperties.constFind(QStringLiteral("DisplayMode"));
+    if (mode != changedProperties.constEnd()) {
+        onDisplayModeChanged(mode->toInt());
+    }
 }
 
 void Worker::onIconRefreshed(const QString &name)
@@ -141,23 +200,27 @@ Worker::Worker(QObject *parent)
     , m_wmInter(new WMSwitcher("com.deepin.WMSwitcher",
                                "/com/deepin/WMSwitcher",
                                QDBusConnection::sessionBus(), this))
-    , m_dockInter(new Dock("com.deepin.dde.daemon.Dock",
-                           "/com/deepin/dde/daemon/Dock",
-                           QDBusConnection::sessionBus(), this))
+    , m_dockInter(createDockInterface(this))
 {
     connect(m_iconInter, &Icon::Refreshed, this, &Worker::onIconRefreshed);
     connect(m_iconInter, &Icon::IconThemeChanged, m_model, &Model::setCurrentIcon);
     connect(m_wmInter, &WMSwitcher::WMChanged, this, &Worker::onWMChanged);
-    connect(m_dockInter, &Dock::DisplayModeChanged, this, &Worker::onDisplayModeChanged);
+    QDBusConnection::sessionBus().connect(
+            m_dockInter->service(), m_dockInter->path(),
+            QStringLiteral("org.freedesktop.DBus.Properties"),
+            QStringLiteral("PropertiesChanged"), this,
+            SLOT(onDockPropertiesChanged(QString,QVariantMap,QStringList)));
 
     m_iconInter->setSync(false);
     m_wmInter->setSync(false);
-    m_dockInter->setSync(false);
 
     m_model->setCurrentIcon(m_iconInter->iconTheme());
 
     onWMChanged(m_wmInter->CurrentWM());
-    onDisplayModeChanged(m_dockInter->displayMode());
+    const QVariant displayMode = m_dockInter->property("DisplayMode");
+    if (displayMode.isValid()) {
+        onDisplayModeChanged(displayMode.toInt());
+    }
 
     onIconRefreshed("icon");
 }

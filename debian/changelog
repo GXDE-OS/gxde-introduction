@@ -1,3 +1,14 @@
+gxde-introduction (2.0.7) UNRELEASED; urgency=medium
+
+  [ shenmo ]
+  * Wayland 下主窗口改用 gxde-bernese 的 org_kde_plasma_shell set_position
+    居中，X11 保持 QWidget::move。
+  * 桌面模式切换优先使用新 dock 服务 top.gxde.daemon.dock，并监听
+    org.freedesktop.DBus.Properties.PropertiesChanged；旧
+    com.deepin.dde.daemon.Dock 保留兜底。
+
+ -- shenmo <shenmo@spark-app.store>  Mon, 28 Dec 2026 23:47:00 +0800
+
 gxde-introduction (2.0.6) UNRELEASED; urgency=medium
 
   * Initial Release for GXDE

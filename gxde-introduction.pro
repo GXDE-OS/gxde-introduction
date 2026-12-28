@@ -11,7 +11,7 @@ isEmpty(DFRAMEWORK_PATH) {
     LIBS += -L$$DFRAMEWORK_PATH/lib
 }
 LIBS += -ldframeworkdbus-qt6
-PKGCONFIG += dtk2widget
+PKGCONFIG += dtk2widget gxde-bernese-qt6
 DESTDIR    = $$_PRO_FILE_PWD_
 
 isEmpty(PREFIX){

@@ -25,11 +25,11 @@
 
 #include <com_deepin_daemon_appearance.h>
 #include <com_deepin_wmswitcher.h>
-#include <com_deepin_dde_daemon_dock.h>
 
 using Icon       = com::deepin::daemon::Appearance;
 using WMSwitcher = com::deepin::WMSwitcher;
-using Dock       = com::deepin::dde::daemon::Dock;
+
+class QDBusInterface;
 
 class Worker : public QObject
 {
@@ -46,6 +46,9 @@ public slots:
 private slots:
     void onWMChanged(const QString &wm);
     void onDisplayModeChanged(int mode);
+    void onDockPropertiesChanged(const QString &interfaceName,
+                                 const QVariantMap &changedProperties,
+                                 const QStringList &invalidatedProperties);
     void onIconRefreshed(const QString &name);
     void onIconListChanged(const QString & value);
     void onIconPixmapFinished(QDBusPendingCallWatcher *w);
@@ -57,7 +60,7 @@ private:
     Model*      m_model;
     Icon*       m_iconInter;
     WMSwitcher* m_wmInter;
-    Dock*       m_dockInter;
+    QDBusInterface* m_dockInter;
 };
 
 #endif // WORKER_H
