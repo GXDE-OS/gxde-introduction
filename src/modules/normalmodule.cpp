@@ -50,8 +50,9 @@ NormalModule::NormalModule(QWidget *parent)
 
     QLabel *logo = new QLabel(this);
     QIcon::setThemeName("hicolor");
-    QPixmap pixmap = QIcon::fromTheme("gxde-introduction", QIcon(":/resources/gxde-introduction.svg")).pixmap(QSize(24, 24) * devicePixelRatioF());
-    pixmap.setDevicePixelRatio(devicePixelRatioF());
+    const qreal dpr = qApp->devicePixelRatio();
+    QPixmap pixmap = QIcon::fromTheme("gxde-introduction", QIcon(":/resources/gxde-introduction.svg")).pixmap(QSize(24, 24) * dpr);
+    pixmap.setDevicePixelRatio(dpr);
     logo->setPixmap(pixmap);
     logo->move(rect().topLeft() + QPoint(12, 8));
     logo->show();

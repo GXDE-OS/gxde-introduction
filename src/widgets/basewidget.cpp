@@ -52,7 +52,7 @@ void BaseWidget::setPixmap(const QString &url) {
 
 void BaseWidget::setPixmap(const QPixmap &pixmap)
 {
-    m_borderWidget->setFixedSize(pixmap.size() / devicePixelRatioF() + QSize(10, 10));
+    m_borderWidget->setFixedSize(pixmap.size() / pixmap.devicePixelRatio() + QSize(10, 10));
     m_borderWidget->setPixmap(pixmap);
 
     setFixedWidth(m_borderWidget->width());

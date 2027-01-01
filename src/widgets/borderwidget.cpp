@@ -48,7 +48,7 @@ void BorderWidget::paintEvent(QPaintEvent *event)
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
 
-    QRect pixRect(QPoint(5, 5), m_pixmap.size() / devicePixelRatioF());
+    QRect pixRect(QPoint(5, 5), m_pixmap.size() / m_pixmap.devicePixelRatio());
 
     // draw background
     QPainterPath contentPath;
