@@ -39,7 +39,15 @@ BaseWidget::BaseWidget(QWidget *parent)
 }
 
 void BaseWidget::setPixmap(const QString &url) {
-    setPixmap(QPixmap(DHiDPIHelper::loadNxPixmap(url)));
+    // loadNxPixmap 用 QGuiApplication::devicePixelRatio()，Wayland 分数缩放下
+    // 可能与 widget 的 devicePixelRatioF() 不一致；统一到 widget 的 DPR，
+    // 使后续按 devicePixelRatioF() 计算的逻辑尺寸和绘制区域正确。
+    const QPixmap loaded = DHiDPIHelper::loadNxPixmap(url);
+    const QSize logicalSize = loaded.size() / loaded.devicePixelRatio();
+    const qreal dpr = devicePixelRatioF();
+    QPixmap pixmap = loaded.scaled(logicalSize * dpr, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    pixmap.setDevicePixelRatio(dpr);
+    setPixmap(pixmap);
 }
 
 void BaseWidget::setPixmap(const QPixmap &pixmap)
